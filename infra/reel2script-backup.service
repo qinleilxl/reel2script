@@ -1,0 +1,9 @@
+[Unit]
+Description=Reel2Script encrypted private backup
+Requires=docker.service
+After=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/reel2script
+ExecStart=/usr/bin/docker compose --env-file infra/.env -f infra/compose.yaml run --rm --no-deps api python scripts/backup.py backup
+TimeoutStartSec=1800

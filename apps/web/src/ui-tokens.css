@@ -1,0 +1,45 @@
+/* Shared layout contract; component styles consume these responsive values. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --ui-page-inline: var(--space-7);
+  --ui-page-block: var(--space-6);
+  --ui-page-bottom: var(--space-10);
+  --ui-section-gap: var(--space-6);
+  --ui-panel-padding: var(--space-6);
+  --ui-compact-padding: var(--space-4);
+  --ui-reading-padding: var(--space-7);
+  --ui-form-gap: var(--space-5);
+  --ui-control-height: 40px;
+  --ui-panel-radius: 12px;
+  --ui-control-radius: 8px;
+}
+@media (max-width: 1440px) {
+  :root {
+    --ui-page-inline: var(--space-6);
+  }
+}
+@media (max-width: 1040px) {
+  :root {
+    --ui-page-inline: var(--space-5);
+    --ui-panel-padding: var(--space-5);
+    --ui-section-gap: var(--space-5);
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --ui-page-inline: var(--space-4);
+    --ui-page-block: var(--space-5);
+    --ui-panel-padding: var(--space-4);
+    --ui-section-gap: var(--space-4);
+    --ui-reading-padding: var(--space-5);
+    --ui-form-gap: var(--space-4);
+  }
+}
