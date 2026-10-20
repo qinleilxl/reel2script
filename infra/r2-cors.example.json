@@ -1,0 +1,10 @@
+[
+  {
+    "ID": "reel2script-direct-upload",
+    "AllowedOrigins": ["https://studio.example.com"],
+    "AllowedMethods": ["GET", "HEAD", "PUT"],
+    "AllowedHeaders": ["Content-Type", "Range", "If-None-Match"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range"],
+    "MaxAgeSeconds": 3600
+  }
+]

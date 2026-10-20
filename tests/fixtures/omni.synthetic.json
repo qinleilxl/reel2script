@@ -1,0 +1,5 @@
+{
+  "characters": [{"id":"c1","name":"测试人物","aliases":[],"description":"纯合成测试人物"}],
+  "scenes": [{"id":"sc1","index":1,"start_ms":0,"end_ms":6000,"heading":"测试场次","summary":"仅用于契约测试"}],
+  "segments": [{"id":"s1","scene_id":"sc1","type":"dialogue","start_ms":1000,"end_ms":3000,"character_id":"c1","text":"你竟然来了。","evidence_modalities":["audio"],"timing_quality":"estimated","uncertainty_notes":[]}]
+}

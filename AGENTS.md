@@ -1,0 +1,30 @@
+# Reel2Script Studio 工程约束
+
+## 产品与实现
+
+- React/Vite/TypeScript、FastAPI/Pydantic v2/SQLAlchemy/Alembic、Celery/Redis/PostgreSQL、FFmpeg、私有 R2、Compose/Caddy。
+- 每集一个 CurrentScript，编辑原位保存；确认重新生成成功直接替换，包括手工修改。旧 ScriptVersion 仅历史兼容，不增加人工锁或候选采用流程。
+- 不新增素材授权范围、授权勾选或 authorized 请求必填，不伪造授权声明。素材使用责任见 README 与数据说明。
+- 默认 subtitle_timeline：字幕定文字，音画辅助判断归属；暂停独立 ASR/VAD/自动审核/第二视觉。不使用 Mock Provider 冒充真实识别，合成数据仅限显式测试。
+- 未校准烧录 OCR 只作辅助时间/用字观察；不自动覆盖正文、推定人物、创建自动通过结论或宣称真值准确率。
+- 整数毫秒、半开时间区间，允许重叠。保留原始观察与 original_text；不能补造人物、内心或动作。
+- 阅读、流式与导出遵循 docs/screenplay-format.md；项目角色库保留，不增加项目场景库。
+- 上传/排序不调用模型；生成必须显式确认。失败重试复用匹配检查点，不因只读验收重发付费模型。
+
+## 安全与协作
+
+- 所有对象校验 owner；写入保留 CSRF、Origin、业务幂等与 revision 409；Worker 发布校验有效租约。
+- `.env`、var/、媒体、数据库、供应商响应、签名 URL、私钥和私人验收材料不得提交或放入 Docker 构建上下文。
+- 默认测试不能依赖私人账户或素材，不能调用外部模型或 R2；真实集成测试须显式 opt-in。
+- 保留现有数据迁移，禁止为清理源码而重置用户数据库或私有存储。
+- 本项目为 PolyForm Noncommercial 1.0.0 源码可用软件，不宣称 OSI 开源或允许商业使用。第三方许可证独立适用。
+- 界面间距入口 apps/web/src/ui-tokens.css，约束见 docs/ui-style-guide.md。
+
+## 验证与文档
+
+- 后端：`.venv/bin/pytest`、`.venv/bin/ruff check services scripts tests`。
+- 前端：`npm --prefix apps/web test`、`npm --prefix apps/web run build`。
+- OpenAPI：`PYTHONPATH=services/api .venv/bin/python scripts/export_openapi.py`，随后 `npm --prefix apps/web run generate:api`。
+- 公开检查：`.venv/bin/python scripts/check_public_release.py`。
+- 更新 docs/progress.md 与 docs/test-matrix.md。区分离线、浏览器、模型/R2、Docker/VPS 证据；历史验收不冒充本轮复验。
+- 公开版整理不授权新增付费模型请求或私人视频上传。远端推送、CI 和生产部署分别报告。
