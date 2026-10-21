@@ -145,7 +145,7 @@ if command == "migrate":
 elif command == "api":
     os.execv(
         sys.executable,
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log"],
     )
 elif command == "worker":
     from app.config import settings

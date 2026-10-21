@@ -40,6 +40,7 @@ import type { Project } from "../lib/library";
 import { ErrorBanner, PageHeading } from "./Library";
 import { LinkImportPanel } from "../components/ImportPanel";
 import { useOverview } from "../lib/product";
+import { terminal } from "../lib/types";
 
 export function BatchImportPage({
   userId,
@@ -126,7 +127,15 @@ function ImportWorkspace({
     queryKey: ["import-manifest", projectId],
     queryFn: () =>
       api<ImportManifest>(`/projects/${projectId}/import-manifest`),
-    refetchInterval: 3000,
+    refetchInterval: (q) =>
+      busy ||
+      q.state.data?.active_generation ||
+      q.state.data?.active_batch?.state === "running" ||
+      q.state.data?.episodes.some(
+        (e) => e.prepare_job_id && !e.duration_ms && !terminal(e.state),
+      )
+        ? 3000
+        : false,
   });
   const options = useQuery({
     queryKey: ["import-options", projectId],

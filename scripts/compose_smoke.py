@@ -49,9 +49,10 @@ def main():
     ]
 
     def run(args, source=None):
-        return subprocess.run(
+        result = subprocess.run(
             compose + args, cwd=ROOT, input=source, text=True, capture_output=True, check=True
-        ).stdout
+        )
+        return result.stdout + (result.stderr if args[0] == "logs" else "")
 
     account = {"email": "compose-a@test.invalid", "password": secrets.token_urlsafe(24)}
     other = {"email": "compose-b@test.invalid", "password": secrets.token_urlsafe(24)}

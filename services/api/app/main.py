@@ -21,6 +21,12 @@ from app.workers.maintenance import EXPIRED_REPLAY
 from app.api.core import router
 
 log = logging.getLogger("reel2script")
+if not log.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
+log.setLevel(logging.INFO)
+log.propagate = False
 
 
 def error_response(error, request_id):

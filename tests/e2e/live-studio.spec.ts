@@ -12,7 +12,7 @@ import {
   removeProject,
   expectNoOverflow,
 } from "./support";
-const reportPath = path.join(root, "var/live-smoke.json");
+const reportPath = process.env.R2S_LIVE_REPORT_FILE ?? path.join(root, "var/live-smoke.json");
 test("real current draft seeks video and opens the same screenplay projection", async ({
   page,
 }) => {

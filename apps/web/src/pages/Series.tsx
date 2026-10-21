@@ -21,7 +21,7 @@ import { editorUrl } from "../lib/product";
 import { type SeriesBatch, type ScriptBook, itemState } from "../lib/series";
 import type { Screenplay } from "../lib/types";
 import { ErrorBanner } from "./Library";
-import { Loading, State } from "./ProductPages";
+import { Loading, State } from "./product/shared";
 function EpisodeReading({
   id,
   number,
@@ -101,7 +101,14 @@ export function SeriesPage() {
     queryKey: ["series-batches", projectId],
     queryFn: () =>
       api<SeriesBatch[]>(`/projects/${projectId}/generation-batches`),
-    refetchInterval: 3000,
+    refetchInterval: (q) =>
+      q.state.data?.some(
+        (batch) =>
+          batch.state === "running" ||
+          batch.items.some((item) => item.state === "generating"),
+      )
+        ? 3000
+        : false,
   });
   const book = useQuery({
     queryKey: ["script-book", projectId],

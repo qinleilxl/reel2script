@@ -268,3 +268,19 @@ def test_legacy_unknown_usage_can_be_reconciled_once_without_double_count(api):
     )
     budget = client.get("/api/v1/operations/status").json()["budget"]
     assert budget["unknown_calls"] == 0 and budget["estimated_spent_cny"] == "1.125000"
+
+
+def test_request_telemetry_uses_route_template_and_never_query_content(api, caplog):
+    import app.main as main
+
+    client, _ = api
+    main.log.addHandler(caplog.handler)
+    try:
+        response = client.get("/health/live?private_test_text=never-log-this-value")
+    finally:
+        main.log.removeHandler(caplog.handler)
+    assert response.status_code == 200
+    lines = "\n".join(record.getMessage() for record in caplog.records if record.name == "reel2script")
+    assert "route=/health/live" in lines
+    assert "elapsed_ms=" in lines and response.headers["X-Request-ID"] in lines
+    assert "never-log-this-value" not in lines and "private_test_text" not in lines

@@ -9,4 +9,4 @@ ENV PYTHONPATH=/app/services/api PYTHONUNBUFFERED=1
 RUN useradd -u 10001 -m app && mkdir /work && chown app:app /work
 USER app
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -43,7 +43,7 @@ import { rememberEpisode } from "../lib/recent";
 import { subtitleTextDifferences } from "../lib/subtitle-text";
 import type { Job, Screenplay, Script, Segment } from "../lib/types";
 import { stageNames, terminal, timecode } from "../lib/types";
-import { Loading, State } from "./ProductPages";
+import { Loading, State } from "./product/shared";
 export function Studio() {
   const { episodeId = "", projectId = "" } = useParams();
   return (
@@ -223,6 +223,7 @@ function StudioEpisode({
   const select = async (s: Segment) => {
     if (s.id === selected) {
       sync.seekTo(s);
+      setDrawer(true);
       return;
     }
     await safe(() => {

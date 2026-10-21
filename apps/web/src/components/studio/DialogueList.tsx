@@ -4,7 +4,7 @@ import type { Script, Segment } from "../../lib/types";
 
 import { deliverySuffix, timecode } from "../../lib/types";
 
-import { State } from "../../pages/ProductPages";
+import { State } from "../../pages/product/shared";
 import { Thumbnail, type Thumbnails } from "./Timeline";
 
 export function DialogueList({

@@ -189,3 +189,29 @@ def test_delete_and_publication_race_cannot_resurrect_project(pgapi):
     with factory() as db:
         assert db.get(t.Project, project_id).deleted_at
         assert db.get(t.CurrentScript, script.version_id).revision in {script.revision, script.revision + 1}
+
+
+def test_expired_untransferred_lease_cannot_reserve_or_publish(pgapi):
+    from datetime import timedelta
+    import pytest
+
+    _, factory = pgapi
+    episode, script = seed(factory)
+    with factory() as db:
+        project = db.get(t.Episode, episode).project_id
+        run = t.AnalysisRun(owner_id="user-a", episode_id=episode, state="queued")
+        db.add(run)
+        db.commit()
+        run_id = run.id
+    lease = Lease(run_id, factory)
+    assert lease.acquire()
+    with factory() as db:
+        db.get(t.AnalysisRun, run_id).lease_expires_at = t.now() - timedelta(seconds=1)
+        db.commit()
+    for operation in [
+        lambda: reserve(lease, "model", Settings(_env_file=None)),
+        lambda: publish_result(lease, "user-a", project, episode, script, []),
+        lambda: PreviewWriter(lease, {}).state("late"),
+    ]:
+        with pytest.raises(AppError, match="LEASE_LOST"):
+            operation()

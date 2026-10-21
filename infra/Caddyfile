@@ -8,7 +8,9 @@
     }
     @backend path /api/* /health/*
     handle @backend {
-        request_body { max_size 1MB }
+        request_body {
+            max_size 1MB
+        }
         reverse_proxy api:8000 {
             flush_interval -1
         }
