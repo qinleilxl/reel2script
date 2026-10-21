@@ -12,7 +12,7 @@
 | 列表 | 项目筛选/计数/分页下推 SQL，相关聚合限定 owner，新增查询索引 | 75 项目分页/字面搜索/跨 owner 测试 |
 | 运维 | 有界清理过期会话/登录尝试/编辑响应；保留付费业务幂等键；请求耗时/状态日志；账户运行状况与队列/空间/清理告警 | owner、到期重放、保留策略与运维接口测试 |
 | 模块 | 项目页面按职责拆分，工作台时间轴/正文列表、导入行独立；路由按需加载、加载失败可恢复 | TypeScript/Vite/Vitest、6 项真实 Chrome 回归 |
-| Compose | 隔离容器验收工作流：迁移/就绪、登录/CSRF/幂等/owner、缺素材明确失败、重启、Worker 空项目清理、四格式合成导出、真实 PG age 备份恢复 | GitHub Ubuntu runner 实际通过；本机没有 Docker |
+| Compose | 隔离容器验收工作流：迁移/就绪、登录/CSRF/幂等/owner、缺素材明确失败、重启、Worker 空项目清理、四格式合成导出、真实 PG age 备份恢复 | GitHub Ubuntu runner 实际通过；追加 macOS Colima/ARM64 本机验收通过，见 [记录](local-docker-2026-10-21.md) |
 
 ## 本机基准的边界
 

@@ -39,7 +39,7 @@ services:
     command: [alembic, -c, services/api/alembic.ini, upgrade, head]
   api:
     <<: *app
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -65,7 +65,10 @@ services:
   caddy:
     build: {context: .., dockerfile: infra/Dockerfile.web}
     environment: {SITE_ADDRESS: "${SITE_ADDRESS:-:80}"}
-    ports: ["80:80", "443:443", "443:443/udp"]
+    ports:
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443/udp"
     volumes: ["caddy_data:/data", "caddy_config:/config"]
     restart: unless-stopped
     depends_on: [api]

@@ -37,3 +37,9 @@ VPS/TLS、人工真值集准确率、200 集模型吞吐、500MiB 上传极限�
 2026-10-21 本机追加：6 项真实 Chrome 回归通过；业务库 0007 升级后 5 份原稿哈希、旧快照数量及 39 条模型计量不变。Pillow/certifi 修复版本与本机依赖同步，pip check 通过。手机重开同一条目侧栏已修复。真实准确率仍未验收。
 
 [Compose 实际通过记录](https://github.com/qinleilxl/reel2script/actions/runs/39529671017)：真实容器及 age 加密备份恢复，四格式使用显式合成正文；不调用模型/R2，不代表 VPS/TLS 已验收。
+
+## 2026-10-21 本机 Docker 实跑
+
+macOS Colima + Linux ARM64 Docker Engine：干净源码构建、迁移/6 常驻服务、登录/CSRF/幂等/owner、缺素材拒绝生成、重启、Worker 清理、合成四格式、PG age 加密恢复全部通过。另实跑 create_user.py、完整 down/up 保留数据卷、会话及新登录、Worker pong、FFmpeg 与 CPU OCR 空白合成帧，真实 Chrome 登录与详情刷新通过，捕获 warn/error 为空。完整重建本次 24.2 秒，不作稳定耗时保证。
+
+原开发配置、5 份当前稿、旧快照数量及 39 条计量不变；隔离实例 0 供应商模型计量/媒体资产/R2 写入。Desktop vmnetd 修复未通过，使用 Colima 完成 Docker 部署；没有关闭系统防护。源码本轮仅基础设施/验收脚本/文档变更，ruff、公开检查与 diff 检查另行通过，未把历史 169 pytest/53 Vitest/6 Chrome 当本轮重跑。详见 [本机证据边界](local-docker-2026-10-21.md)。

@@ -13,3 +13,5 @@
 2026-10-21 本机追加：6 项真实 Chrome 回归通过；业务库 0007 升级后 5 份原稿哈希、旧快照数量及 39 条模型计量不变。Pillow/certifi 修复版本与本机依赖同步，pip check 通过。手机重开同一条目侧栏已修复。真实准确率仍未验收。
 
 容器验收追加：独立 GitHub Ubuntu runner 上 Caddy/API/PG/Redis/Worker/Scheduler、重启、空项目删除、四格式合成导出、age 加密 PG 备份恢复均通过（[运行记录](https://github.com/qinleilxl/reel2script/actions/runs/39529671017)）。0 模型/媒体存储；不等于 VPS/TLS 或真实 R2/质量验收。
+
+本机 Docker 追加：Desktop 的 vmnetd 被系统拦截且官方安装器超时，改用 Colima 运行真正的 Linux ARM64 Docker Engine；未绕过系统防护。干净源码构建、全套 Compose、账号初始化、重启、完整 down/up 数据保留、Worker、FFmpeg/CPU OCR、合成四格式导出、加密 PG 恢复及真实 Chrome 登录/项目详情刷新通过。修复宿主端口可配置与依赖下载重试/续传；细节见 [本机 Docker 记录](local-docker-2026-10-21.md)。原 5 份当前稿/旧快照/39 条计量与开发配置未变，0 新增供应商模型请求/R2 写入。Desktop 修复、VPS/TLS 和真实云端闭环不计为通过。

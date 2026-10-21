@@ -37,3 +37,4 @@
 - 评测以人工真值为前提；目前未提供，合成评测通过不表示真实准确率。配置/证据见 docs/optimization-2026-10-21.md。
 
 - 2026-10-21：169 pytest/53 Vitest/6 项真实 PG/6 项真实 Chrome 通过；隔离 Compose/加密 PG 恢复已通过，真实准确率/VPS/TLS 仍未验收。当前稿与计量不变，源代码推送和具体 SHA 的 CI 状态分别核对。
+- 本机 Docker 追加：Desktop vmnetd 被拦截，使用 Colima/ARM64 真实 Docker Engine 完成干净构建、迁移/6服务、完整容器重建保留数据、浏览器登录/详情、Worker/FFmpeg/CPU OCR、合成导出与加密 PG 恢复。不得声称 Desktop 已修复或关闭防护；端口冲突可用 HTTP_PORT/HTTPS_PORT/API_PORT/WEB_BIND_ADDRESS，两个 origin 必须同步。隔离实例 0 供应商模型/R2；原5稿/旧快照/39计量不变。记录 docs/local-docker-2026-10-21.md。

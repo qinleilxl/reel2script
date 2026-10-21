@@ -17,9 +17,17 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-disposable", action="store_true")
+    parser.add_argument("--http-port", type=int, default=80)
+    parser.add_argument("--https-port", type=int, default=443)
+    parser.add_argument("--api-port", type=int, default=8000)
+    parser.add_argument("--keep-running", action="store_true", help="Keep a successful isolated stack for local review")
     args = parser.parse_args()
     if not args.confirm_disposable:
-        raise SystemExit("Pass --confirm-disposable; requires vacant local ports 80/443/8000")
+        raise SystemExit("Pass --confirm-disposable; requires vacant selected ports (defaults: 80/443/8000)")
+    ports = [args.http_port, args.https_port, args.api_port]
+    if any(not 1 <= port <= 65535 for port in ports) or len(set(ports)) != len(ports):
+        raise SystemExit("Choose three distinct host ports in 1..65535")
+    origin = "http://localhost" + (f":{args.http_port}" if args.http_port != 80 else "")
     envfile = ROOT / "infra/.env"
     if envfile.exists():
         raise SystemExit("Refusing to overwrite an existing infra/.env; use a clean checkout")
@@ -35,6 +43,9 @@ def main():
             "SESSION_SECRET=" + session_secret,
         )
     )
+    template = template.replace("PUBLIC_WEB_ORIGIN=http://localhost", "PUBLIC_WEB_ORIGIN=" + origin)
+    template = template.replace("API_PUBLIC_ORIGIN=http://localhost", "API_PUBLIC_ORIGIN=" + origin)
+    template += f"\nHTTP_PORT={args.http_port}\nHTTPS_PORT={args.https_port}\nAPI_PORT={args.api_port}\nWEB_BIND_ADDRESS=127.0.0.1\n"
     envfile.write_text(template)
     envfile.chmod(0o600)
     compose = [
@@ -61,12 +72,12 @@ def main():
 
     def request(path, method="GET", body=None, key=None, expected=200):
         req = urllib.request.Request(
-            "http://localhost" + path,
+            origin + path,
             method=method,
             data=json.dumps(body).encode() if body is not None else None,
             headers={
                 "Content-Type": "application/json",
-                "Origin": "http://localhost",
+                "Origin": origin,
                 "X-CSRF-Token": csrf,
                 "Idempotency-Key": key or str(uuid.uuid4()),
             },
@@ -81,7 +92,8 @@ def main():
         assert status == expected, (method, path, status)
         return json.loads(data)
 
-    report = {"models": 0, "r2_writes": 0, "checks": []}
+    report = {"models": 0, "r2_writes": 0, "checks": [], "url": origin, "project": project}
+    succeeded = False
 
     def passed(name):
         report["checks"].append(name)
@@ -188,14 +200,23 @@ with session_factory()() as db:
         target = ROOT / "var/compose-acceptance.json"
         target.parent.mkdir(exist_ok=True)
         target.write_text(json.dumps(report, indent=2))
-    except Exception:
+        if args.keep_running:
+            accounts = ROOT / "var/compose-accounts.private.json"
+            accounts.write_text(json.dumps({"primary": account, "other": other}))
+            accounts.chmod(0o600)
+        succeeded = True
+    except Exception as error:
         # This checkout contains only disposable credentials and explicit test data.
         # Redact those credentials before exposing bounded container diagnostics in CI.
         folder = ROOT / "var"
         folder.mkdir(exist_ok=True)
         try:
             logs = run(["logs", "--no-color", "--tail", "50"])
-            (folder / "compose-failure.log").write_text(logs)
+            if isinstance(error, subprocess.CalledProcessError):
+                logs = (error.stdout or "") + (error.stderr or "") + logs
+            failure = folder / "compose-failure.log"
+            failure.write_text(logs)
+            failure.chmod(0o600)
             for secret in [password, session_secret, account["password"], other["password"]]:
                 logs = logs.replace(secret, "[REDACTED]")
             print(logs[-12000:], flush=True)
@@ -203,10 +224,13 @@ with session_factory()() as db:
             pass
         raise
     finally:
-        try:
-            run(["down", "--volumes", "--remove-orphans"])
-        finally:
-            envfile.unlink()
+        if succeeded and args.keep_running:
+            print("Isolated stack kept running at " + origin + "; accounts are in ignored var/compose-accounts.private.json", flush=True)
+        else:
+            try:
+                run(["down", "--volumes", "--remove-orphans"])
+            finally:
+                envfile.unlink()
 
 
 if __name__ == "__main__":

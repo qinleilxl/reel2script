@@ -31,6 +31,8 @@ SESSION_SECRET 使用至少 32 字符随机值，例 `openssl rand -hex 32`。AP
 
 Compose 插值与容器 env_file 不同，所有命令保留 `--env-file infra/.env`。migrate 成功后才启动 API/Worker/Scheduler；Scheduler 只运行一个实例。默认 Worker threads3，模型准入3，上传3文件/3分片；这些是配置上限，不代表已验证容量。
 
+本机端口冲突时，可在 infra/.env 设置 `HTTP_PORT=8080`、`HTTPS_PORT=8443`、`API_PORT=18000`、`WEB_BIND_ADDRESS=127.0.0.1`，并将两个 origin 同时改为 `http://localhost:8080`。这些变量只改变宿主端口；生产部署保持公网 80/443 和真实 HTTPS origin。macOS Docker Engine 安装及隔离启动方法见 [本机 Docker 验收](local-docker-2026-10-21.md)。
+
 ## 首次验收
 
 检查 /health/live、/health/ready，创建隔离账号，在浏览器验证登录、上传、prepare、播放/seek/Range、明确生成、编辑/409、四格式导出与删除清理。验证 R2 CORS、签名过期、Worker 中断恢复、磁盘不足和备份恢复。该流程会产生真实存储与模型费用，需明确安排。
