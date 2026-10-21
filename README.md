@@ -39,7 +39,7 @@ docker compose --env-file infra/.env -f infra/compose.yaml exec api python scrip
 
 配置缺失会明确失败，不返回虚构识别结果。上传与排序不调用模型；生成需要明确确认，可能产生模型费用。视频及任务输入会通过私有 R2 与百炼处理，参见 [数据与模型说明](docs/data-and-models.md)。
 
-> Compose 文件已提供，但尚未完成真实 Docker/VPS/TLS 部署验收。已完成的本机检查与未验证边界见 [测试矩阵](docs/test-matrix.md)。
+> 隔离 Ubuntu runner 的真实 Compose 启动、重启、清理及加密备份恢复已通过；VPS/TLS、人工真值准确率和极限容量仍待验收。结果与边界见 [测试矩阵](docs/test-matrix.md)。
 
 ## 使用流程
 
@@ -51,6 +51,7 @@ docker compose --env-file infra/.env -f infra/compose.yaml exec api python scrip
 
 - [部署、配置与恢复](docs/deployment.md)
 - [开发与测试](docs/development.md)
+- [工程优化与验收](docs/optimization-2026-10-21.md)
 - [架构和安全边界](docs/architecture.md)
 - [数据与模型](docs/data-and-models.md)
 - [剧本格式](docs/screenplay-format.md)
