@@ -215,3 +215,47 @@ def test_expired_untransferred_lease_cannot_reserve_or_publish(pgapi):
     ]:
         with pytest.raises(AppError, match="LEASE_LOST"):
             operation()
+
+
+def test_cancellation_while_waiting_for_owner_lock_refreshes_cached_run(pgapi):
+    from threading import Event, current_thread, main_thread
+    from sqlalchemy import event
+
+    _, factory = pgapi
+    episode, _ = seed(factory)
+    with factory() as db:
+        run = t.AnalysisRun(owner_id="user-a", episode_id=episode, state="queued")
+        db.add(run)
+        db.commit()
+        run_id = run.id
+    lease = Lease(run_id, factory)
+    assert lease.acquire()
+    waiting = Event()
+    engine = factory.kw["bind"]
+
+    def before_execute(connection, cursor, statement, parameters, context, many):
+        if current_thread() is not main_thread() and "FROM users" in statement and "FOR NO KEY UPDATE" in statement:
+            waiting.set()
+
+    def admit():
+        try:
+            reserve(lease, "model", Settings(_env_file=None))
+            return "unexpected-request-admitted"
+        except AppError as error:
+            return error.code
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with factory() as guard:
+            guard.scalar(select(t.User).where(t.User.id == "user-a").with_for_update(key_share=True))
+            event.listen(engine, "before_cursor_execute", before_execute)
+            try:
+                future = pool.submit(admit)
+                assert waiting.wait(timeout=5)
+                guard.get(t.AnalysisRun, run_id).cancel_requested_at = t.now()
+                guard.commit()
+                assert future.result(timeout=5) == "LEASE_LOST"
+            finally:
+                guard.rollback()
+                event.remove(engine, "before_cursor_execute", before_execute)
+    with factory() as db:
+        assert db.scalar(select(func.count()).select_from(t.ModelBudgetReservation)) == 0

@@ -7,3 +7,4 @@ RUN npm run build
 FROM caddy:2-alpine
 COPY --from=build /web/dist /srv
 COPY infra/Caddyfile /etc/caddy/Caddyfile
+RUN caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null

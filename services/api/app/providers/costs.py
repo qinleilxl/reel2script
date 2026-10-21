@@ -38,4 +38,4 @@ def estimate_cost(model, usage, config):
         ):
             return None
         cost += value * rates[path]
-    return cost
+    return cost if math.isfinite(cost) else None

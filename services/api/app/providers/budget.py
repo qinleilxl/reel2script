@@ -61,7 +61,12 @@ def reserve(lease, key, config):
         project = db.scalar(
             select(t.Project).where(t.Project.id == episode.project_id).with_for_update(key_share=True)
         )
-        run = db.scalar(select(t.AnalysisRun).where(t.AnalysisRun.id == lease.run_id).with_for_update())
+        run = db.scalar(
+            select(t.AnalysisRun)
+            .where(t.AnalysisRun.id == lease.run_id)
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
         if (
             not run
             or not project

@@ -8,6 +8,8 @@
 
 本轮干净环境通过 157 pytest、45 Vitest、ruff、tsc/Vite、OpenAPI 一致性、SQLite 迁移往返与 liveness；更新后的 Python/npm 锁文件审计无已知漏洞。详细证据边界见 [公开发布检查](public-release.md)。
 
-2026-10-21：已落实增量保存/稳定重试键、真实 PG 并发回归、播放区间索引与暂停停循环、SQL 分页、预算预留/核对、保留维护/运行状况、页面拆分/路由按需加载和离线多对多评测。具体配置与边界见 [工程优化](optimization-2026-10-21.md)。本机 169 pytest、53 Vitest、5 项独立真实 PG 并发测试、ruff、tsc/Vite、OpenAPI 通过。Compose 工作流已补，执行结果待核对；用户确认没有人工真值集，真实准确率不标记通过。
+2026-10-21：已落实增量保存/稳定重试键、真实 PG 并发回归、播放区间索引与暂停停循环、SQL 分页、预算预留/核对、保留维护/运行状况、页面拆分/路由按需加载和离线多对多评测。具体配置与边界见 [工程优化](optimization-2026-10-21.md)。本机 169 pytest、53 Vitest、6 项独立真实 PG 并发测试、ruff、tsc/Vite、OpenAPI 通过。隔离 Compose 容器工作流已实际通过；用户确认没有人工真值集，真实准确率不标记通过。
 
 2026-10-21 本机追加：6 项真实 Chrome 回归通过；业务库 0007 升级后 5 份原稿哈希、旧快照数量及 39 条模型计量不变。Pillow/certifi 修复版本与本机依赖同步，pip check 通过。手机重开同一条目侧栏已修复。真实准确率仍未验收。
+
+容器验收追加：独立 GitHub Ubuntu runner 上 Caddy/API/PG/Redis/Worker/Scheduler、重启、空项目删除、四格式合成导出、age 加密 PG 备份恢复均通过（[运行记录](https://github.com/qinleilxl/reel2script/actions/runs/39529671017)）。0 模型/媒体存储；不等于 VPS/TLS 或真实 R2/质量验收。
