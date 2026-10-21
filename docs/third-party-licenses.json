@@ -59,7 +59,7 @@
     },
     {
       "name": "certifi",
-      "version": "2026.10.18",
+      "version": "2026.10.19",
       "license": "MPL-2.0"
     },
     {
@@ -189,7 +189,7 @@
     },
     {
       "name": "pillow",
-      "version": "12.3.0",
+      "version": "13.0.0",
       "license": "MIT-CMU"
     },
     {

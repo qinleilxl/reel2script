@@ -5,6 +5,7 @@ from sqlalchemy import select
 from app.models import tables as t
 from app.errors import AppError
 from app.providers.partial_json import partial_draft
+from app.time_utils import as_utc
 
 
 class PreviewWriter:
@@ -29,7 +30,13 @@ class PreviewWriter:
             run = db.scalar(
                 select(t.AnalysisRun).where(t.AnalysisRun.id == self.lease.run_id).with_for_update()
             )
-            if not run or run.lease_owner != self.lease.owner or run.cancel_requested_at:
+            if (
+                not run
+                or run.lease_owner != self.lease.owner
+                or not run.lease_expires_at
+                or as_utc(run.lease_expires_at) <= t.now()
+                or run.cancel_requested_at
+            ):
                 raise AppError("LEASE_LOST", "任务已移交或取消，停止发布预览", 409)
             row = db.get(t.GenerationPreview, run.id)
             if row is None:

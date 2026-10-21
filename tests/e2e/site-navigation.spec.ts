@@ -19,7 +19,7 @@ test("name-only project creation and real project metadata", async ({
     const name = "产品页面回归 " + crypto.randomUUID().slice(0, 8);
     await page.getByLabel("项目名称", { exact: true }).fill(name);
     await page.getByRole("button", { name: "仅创建项目", exact: true }).click();
-    await page.waitForURL(/\/projects\/[^/]+$/);
+    await page.waitForURL((url) => /^\/projects\/[0-9a-f-]{36}$/.test(url.pathname));
     project = new URL(page.url()).pathname.split("/")[2];
     await expect(
       page.getByRole("heading", { name, exact: true }).first(),

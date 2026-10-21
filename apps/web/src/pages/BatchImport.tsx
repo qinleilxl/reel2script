@@ -1,20 +1,16 @@
+import { ImportRowItem } from "../components/import/ImportRowItem";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  ArrowDown,
   Check,
   FileVideo,
-  GripVertical,
   LoaderCircle,
   Pause,
   Plus,
-  RotateCw,
   Upload,
-  X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { api, ApiError } from "../lib/api/client";
@@ -788,207 +784,79 @@ function ImportWorkspace({
             <span>剧集标题</span>
             <span>素材状态</span>
           </div>
-          {rows.map((row, index) => {
-            const server = manifest.data?.episodes.find(
-              (e) => e.id === row.episodeId,
-            );
-            const progress = row.size
-              ? Math.min(100, Math.round((row.bytes / row.size) * 100))
-              : 0;
-            const preparationFailed =
-              row.state === "uploaded" &&
-              !server?.duration_ms &&
-              ["failed", "blocked", "cancelled"].includes(server?.state ?? "");
-            const status =
-              row.state === "uploading"
-                ? `上传中 ${progress}%`
-                : row.state === "failed"
-                  ? "上传失败"
-                  : row.state === "paused"
-                    ? "已暂停"
-                    : row.state === "uploaded"
-                      ? server?.current_script_id
-                        ? "剧本已就绪"
-                        : preparationFailed
-                          ? "准备失败"
-                          : server?.duration_ms
-                            ? "已导入 · 可生成"
-                            : "已上传 · 准备中"
-                      : row.file
-                        ? "新增 · 待上传"
-                        : "待关联原文件";
-            return (
-              <article
-                className={`batch-row state-${row.state} origin-${row.origin} ${dragId === row.id ? "is-sorting" : ""}`}
-                key={row.id}
-                data-sort-id={row.id}
-                data-file={row.name}
-              >
-                <div className="batch-file">
-                  <div className="sort-controls">
-                    <button
-                      className="sort-handle"
-                      aria-label={`拖动第 ${index + 1} 集排序`}
-                      disabled={frozen || generationLocked}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        dragStart.current = {
-                          id: row.id,
-                          rows: current.current.rows,
-                          y: e.clientY,
-                        };
-                      }}
-                      onPointerMove={pointerMove}
-                      onPointerUp={finishDrag}
-                      onPointerCancel={finishDrag}
-                      onKeyDown={(e) => {
-                        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                          e.preventDefault();
-                          const target =
-                            rows[index + (e.key === "ArrowUp" ? -1 : 1)];
-                          if (target) reorder(row.id, target.id);
-                        }
-                        if (e.key === "Escape" && dragStart.current) {
-                          commit({
-                            ...current.current,
-                            rows: dragStart.current.rows,
-                          });
-                          finishDrag();
-                        }
-                      }}
-                    >
-                      <GripVertical size={17} />
-                    </button>
-                    <button
-                      aria-label={`第 ${index + 1} 集上移`}
-                      disabled={frozen || generationLocked || index === 0}
-                      onClick={() => reorder(row.id, rows[index - 1].id)}
-                    >
-                      <ArrowUp size={11} />
-                    </button>
-                    <button
-                      aria-label={`第 ${index + 1} 集下移`}
-                      disabled={
-                        frozen || generationLocked || index === rows.length - 1
-                      }
-                      onClick={() => reorder(row.id, rows[index + 1].id)}
-                    >
-                      <ArrowDown size={11} />
-                    </button>
-                  </div>
-                  <span className="batch-file-icon">
-                    {row.state === "uploaded" ? (
-                      <Check size={18} />
-                    ) : (
-                      <FileVideo size={20} />
-                    )}
-                  </span>
-                  <div>
-                    <strong title={row.name}>{row.name}</strong>
-                    <small>
-                      {row.size ? bytesLabel(row.size) : "已有项目素材"} ·{" "}
-                      {row.origin === "new" ? "本次添加" : "已在项目中"}
-                    </small>
-                  </div>
-                </div>
-                <span className="import-episode-number">第 {index + 1} 集</span>
-                <label className="batch-title">
-                  <span className="batch-mobile-label">剧集标题</span>
-                  <input
-                    aria-label={`${row.name} 的标题`}
-                    maxLength={200}
-                    value={row.title}
-                    disabled={frozen || generationLocked}
-                    onChange={(e) =>
-                      commit({
-                        ...current.current,
-                        rows: current.current.rows.map((r) =>
-                          r.id === row.id ? { ...r, title: e.target.value } : r,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-                <div className="batch-row-status">
-                  <span
-                    className={`import-status ${preparationFailed || row.state === "failed" ? "is-error" : row.state === "uploaded" ? "is-imported" : "is-new"}`}
-                    role="status"
-                  >
-                    {row.state === "uploading" && (
-                      <LoaderCircle size={13} className="spinning" />
-                    )}
-                    {status}
-                  </span>
-                  {row.state === "failed" && (
-                    <Button
-                      variant="ghost"
-                      disabled={!canUpload}
-                      onClick={() => void upload(row.id)}
-                    >
-                      <RotateCw size={13} />
-                      重试上传
-                    </Button>
-                  )}
-                  {preparationFailed && server?.prepare_job_id && (
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={async () => {
-                        try {
-                          await api(`/jobs/${server.prepare_job_id}/retry`, {
-                            method: "POST",
-                          });
-                          await manifest.refetch();
-                        } catch (e) {
-                          setError((e as Error).message);
-                        }
-                      }}
-                    >
-                      重试准备
-                    </Button>
-                  )}
-                  {!row.episodeId && !frozen && (
-                    <button
-                      className="icon-button"
-                      aria-label={`移除 ${row.name}`}
-                      onClick={() =>
-                        commit({
-                          ...current.current,
-                          rows: current.current.rows
-                            .filter((r) => r.id !== row.id)
-                            .map((r, i) => ({ ...r, episodeNo: i + 1 })),
-                        })
-                      }
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                </div>
-                {(problems[index] ||
-                  row.error ||
-                  (preparationFailed && server?.prepare_error?.message)) && (
-                  <p className="batch-row-error">
-                    {problems[index] ||
-                      row.error ||
-                      server?.prepare_error?.message}
-                  </p>
-                )}
-                {row.state === "uploading" && (
-                  <div
-                    className="batch-row-progress"
-                    role="progressbar"
-                    aria-label={`${row.name} 上传进度`}
-                    aria-valuenow={progress}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  >
-                    <i style={{ width: `${progress}%` }} />
-                  </div>
-                )}
-              </article>
-            );
-          })}
+          {rows.map((row, index) => (
+            <ImportRowItem
+              key={row.id}
+              row={row}
+              index={index}
+              total={rows.length}
+              server={manifest.data?.episodes.find(
+                (e) => e.id === row.episodeId,
+              )}
+              dragging={dragId === row.id}
+              frozen={frozen}
+              generationLocked={generationLocked}
+              canUpload={canUpload}
+              busy={busy}
+              problem={problems[index]}
+              onDragStart={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragStart.current = {
+                  id: row.id,
+                  rows: current.current.rows,
+                  y: e.clientY,
+                };
+              }}
+              onDragMove={pointerMove}
+              onDragEnd={finishDrag}
+              onDragKey={(e) => {
+                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  const target = rows[index + (e.key === "ArrowUp" ? -1 : 1)];
+                  if (target) reorder(row.id, target.id);
+                }
+                if (e.key === "Escape" && dragStart.current) {
+                  commit({ ...current.current, rows: dragStart.current.rows });
+                  finishDrag();
+                }
+              }}
+              onMove={(direction) =>
+                reorder(row.id, rows[index + direction].id)
+              }
+              onTitle={(title) =>
+                commit({
+                  ...current.current,
+                  rows: current.current.rows.map((r) =>
+                    r.id === row.id ? { ...r, title } : r,
+                  ),
+                })
+              }
+              onRetryUpload={() => void upload(row.id)}
+              onRetryPrepare={async () => {
+                const server = manifest.data?.episodes.find(
+                  (e) => e.id === row.episodeId,
+                );
+                if (!server?.prepare_job_id) return;
+                try {
+                  await api(`/jobs/${server.prepare_job_id}/retry`, {
+                    method: "POST",
+                  });
+                  await manifest.refetch();
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+              onRemove={() =>
+                commit({
+                  ...current.current,
+                  rows: current.current.rows
+                    .filter((r) => r.id !== row.id)
+                    .map((r, i) => ({ ...r, episodeNo: i + 1 })),
+                })
+              }
+            />
+          ))}
         </section>
       )}
       {(error || quota || storageError) && (

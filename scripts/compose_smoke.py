@@ -26,12 +26,13 @@ def main():
     project = "r2s-acceptance-" + uuid.uuid4().hex[:12]
     template = (ROOT / "infra/.env.example").read_text()
     password = secrets.token_hex(24)
+    session_secret = secrets.token_hex(32)
     template = (
         template.replace("app:CHANGE_ME@", "app:" + password + "@")
         .replace("POSTGRES_PASSWORD=CHANGE_ME", "POSTGRES_PASSWORD=" + password)
         .replace(
             "SESSION_SECRET=CHANGE_ME_TO_A_RANDOM_VALUE_USE_OPENSSL_RAND_HEX_32",
-            "SESSION_SECRET=" + secrets.token_hex(32),
+            "SESSION_SECRET=" + session_secret,
         )
     )
     envfile.write_text(template)
@@ -87,14 +88,16 @@ def main():
 
     try:
         run(["up", "-d", "--build", "--wait", "--wait-timeout", "240"])
+        readiness_error = None
         for _ in range(30):
             try:
                 request("/health/ready")
                 break
-            except Exception:
+            except Exception as error:
+                readiness_error = f"{type(error).__name__}: {error}"
                 time.sleep(2)
         else:
-            raise RuntimeError("Compose readiness failed")
+            raise RuntimeError("Compose readiness failed: " + str(readiness_error))
         passed("Caddy API PostgreSQL Redis readiness")
         source = """from app.db import session_factory
 from app.models.tables import User
@@ -185,11 +188,16 @@ with session_factory()() as db:
         target.parent.mkdir(exist_ok=True)
         target.write_text(json.dumps(report, indent=2))
     except Exception:
-        # Logs can contain deployment details; keep them private and do not print them.
+        # This checkout contains only disposable credentials and explicit test data.
+        # Redact those credentials before exposing bounded container diagnostics in CI.
         folder = ROOT / "var"
         folder.mkdir(exist_ok=True)
         try:
-            (folder / "compose-failure.log").write_text(run(["logs", "--no-color", "--tail", "100"]))
+            logs = run(["logs", "--no-color", "--tail", "50"])
+            (folder / "compose-failure.log").write_text(logs)
+            for secret in [password, session_secret, account["password"], other["password"]]:
+                logs = logs.replace(secret, "[REDACTED]")
+            print(logs[-12000:], flush=True)
         except Exception:
             pass
         raise
