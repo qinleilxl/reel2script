@@ -1,3 +1,4 @@
+import { applyScriptDelta, type ScriptDelta } from "../lib/current-draft";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -107,6 +108,7 @@ export function SegmentEditor({
     sceneStart,
     sceneEnd,
   };
+  const saveRequest = useRef({ fingerprint: "", key: "" });
   const saving = useRef<Promise<boolean> | null>(null),
     mounted = useRef(true),
     saveFunction = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
@@ -187,35 +189,37 @@ export function SegmentEditor({
     onSaveState("saving");
     const operation = (async () => {
       try {
-        const result = await api<Script>(
-          `/episodes/${v.script.episode_id}/segments/${v.segment.id}`,
-          {
-            method: "PATCH",
-            body: {
-              expected_revision: v.script.revision,
-              text: v.text,
-              character_id: v.character || null,
-              ...(v.segment.type === "dialogue"
-                ? { delivery: v.delivery }
-                : {}),
-              start_ms: Number(v.start),
-              end_ms: Number(v.end),
-              confirm,
-              ...(v.sceneHeading !== currentScene.heading ||
-              v.sceneStart !== String(currentScene.start_ms) ||
-              v.sceneEnd !== String(currentScene.end_ms)
-                ? {
-                    scene: {
-                      heading: v.sceneHeading.trim(),
-                      summary: currentScene.summary,
-                      start_ms: Number(v.sceneStart),
-                      end_ms: Number(v.sceneEnd),
-                    },
-                  }
-                : {}),
-            },
-          },
-        );
+        const savePath = `/episodes/${v.script.episode_id}/segments/${v.segment.id}?response_mode=delta`;
+        const saveBody = {
+          expected_revision: v.script.revision,
+          text: v.text,
+          character_id: v.character || null,
+          ...(v.segment.type === "dialogue" ? { delivery: v.delivery } : {}),
+          start_ms: Number(v.start),
+          end_ms: Number(v.end),
+          confirm,
+          ...(v.sceneHeading !== currentScene.heading ||
+          v.sceneStart !== String(currentScene.start_ms) ||
+          v.sceneEnd !== String(currentScene.end_ms)
+            ? {
+                scene: {
+                  heading: v.sceneHeading.trim(),
+                  summary: currentScene.summary,
+                  start_ms: Number(v.sceneStart),
+                  end_ms: Number(v.sceneEnd),
+                },
+              }
+            : {}),
+        };
+        const fingerprint = JSON.stringify([savePath, saveBody]);
+        if (saveRequest.current.fingerprint !== fingerprint)
+          saveRequest.current = { fingerprint, key: crypto.randomUUID() };
+        const mutation = await api<Script | ScriptDelta>(savePath, {
+          method: "PATCH",
+          body: saveBody,
+          key: saveRequest.current.key,
+        });
+        const result = applyScriptDelta(v.script, mutation);
         const updatedSegment = result.segments.find(
           (item) => item.id === v.segment.id,
         );

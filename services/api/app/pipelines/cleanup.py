@@ -10,7 +10,6 @@ from app.models import tables as t
 
 def clean_project(lease):
     config = settings()
-    storage = Storage(config)
     with lease.factory() as db:
         run = db.get(t.AnalysisRun, lease.run_id)
         project = db.get(t.Project, run.config_json["project_id"])
@@ -92,6 +91,12 @@ def clean_project(lease):
             select(t.CurrentScript.id).where(t.CurrentScript.episode_id.in_(episode_ids))
         ).all()
         uploads = db.scalars(select(t.UploadSession).where(t.UploadSession.episode_id.in_(episode_ids))).all()
+        # A genuinely empty project has no remote objects; no cloud credentials are needed.
+        storage = (
+            Storage(config)
+            if assets or exports or uploads or any(r.kind != "cleanup" for r in runs)
+            else None
+        )
         from botocore.exceptions import ClientError
 
         for upload in uploads:
@@ -116,10 +121,16 @@ def clean_project(lease):
             storage.delete(key)
         for run_id in run_ids:
             for prefix in [f"runs/{run_id}/", f"owners/{project.owner_id}/runs/{run_id}/"]:
-                storage.delete_prefix(prefix)
+                if storage:
+                    storage.delete_prefix(prefix)
             shutil.rmtree(Path(config.work_dir) / run_id, ignore_errors=True)
         for episode_id in episode_ids:
-            storage.delete_prefix(f"owners/{project.owner_id}/episodes/{episode_id}/")
+            if storage:
+                storage.delete_prefix(f"owners/{project.owner_id}/episodes/{episode_id}/")
+        for ticket in db.scalars(
+            select(t.ModelBudgetReservation).where(t.ModelBudgetReservation.run_id.in_(run_ids))
+        ):
+            ticket.resolution_note = None
         # Keep task/cost tombstones without script/media payloads; no customer content survives here.
         scenes = db.scalars(select(t.ScriptScene).where(t.ScriptScene.episode_id.in_(episode_ids))).all()
         scene_ids = [s.id for s in scenes]

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     BigInteger,
     Float,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -47,6 +48,7 @@ class User(Entity, Base):
 
 class Session(Entity, Base):
     __tablename__ = "sessions"
+    __table_args__ = (Index("ix_session_expiry", "expires_at"),)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     csrf_token: Mapped[str] = mapped_column(String(100))
@@ -55,11 +57,13 @@ class Session(Entity, Base):
 
 class LoginAttempt(Entity, Base):
     __tablename__ = "login_attempts"
+    __table_args__ = (Index("ix_login_identity_time", "identity_hash", "created_at"),)
     identity_hash: Mapped[str] = mapped_column(String(64), index=True)
 
 
 class Project(Entity, Base):
     __tablename__ = "projects"
+    __table_args__ = (Index("ix_project_owner_updated", "owner_id", "deleted_at", "updated_at"),)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     source_language: Mapped[str] = mapped_column(String(20), default="zh")
@@ -135,7 +139,10 @@ class URLImport(Entity, Base):
 
 class AnalysisRun(Entity, Base):
     __tablename__ = "analysis_runs"
-    __table_args__ = (Index("ix_run_state_lease", "state", "lease_expires_at"),)
+    __table_args__ = (
+        Index("ix_run_state_lease", "state", "lease_expires_at"),
+        Index("ix_run_episode_created", "episode_id", "created_at", "id"),
+    )
     episode_id: Mapped[str] = mapped_column(ForeignKey("episodes.id"), index=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30), default="analyze")
@@ -336,8 +343,24 @@ class SegmentRevision(Entity, Base):
     rule_version: Mapped[str | None] = mapped_column(String(50))
 
 
+class ModelBudgetReservation(Entity, Base):
+    __tablename__ = "model_budget_reservations"
+    lease_owner: Mapped[str | None] = mapped_column(String(100))
+    __table_args__ = (Index("ix_budget_owner_state", "owner_id", "state"),)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id"), index=True)
+    stage_key: Mapped[str] = mapped_column(String(100))
+    state: Mapped[str] = mapped_column(String(20), default="held")
+    reserved_cny: Mapped[float | None] = mapped_column(Numeric(18, 6))
+    settled_cny: Mapped[float | None] = mapped_column(Numeric(18, 6))
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class ModelUsage(Entity, Base):
     __tablename__ = "model_usages"
+    budget_reservation_id: Mapped[str | None] = mapped_column(ForeignKey("model_budget_reservations.id"))
     run_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id"), index=True)
     stage_key: Mapped[str] = mapped_column(String(100))
     provider: Mapped[str] = mapped_column(String(100))
@@ -365,6 +388,7 @@ class Export(Entity, Base):
 
 class Idempotency(Base):
     __tablename__ = "idempotency_keys"
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
     key: Mapped[str] = mapped_column(String(150), primary_key=True)
     request_hash: Mapped[str] = mapped_column(String(64))

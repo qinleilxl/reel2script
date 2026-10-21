@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { intervalIndex } from "../lib/interval-index";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 export type Timed = {
   id: string;
   start_ms: number;
@@ -13,6 +14,7 @@ export function useScriptSync(segments: Timed[], episodeId: string) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const loopRef = useRef<{ start_ms: number; end_ms: number } | null>(null);
+  const activeAtTime = useMemo(() => intervalIndex(segments), [segments]);
   const sync = useCallback(() => {
     if (!video) return;
     let ms = Math.round(video.currentTime * 1000);
@@ -20,13 +22,13 @@ export function useScriptSync(segments: Timed[], episodeId: string) {
       video.currentTime = loopRef.current.start_ms / 1000;
       ms = loopRef.current.start_ms;
     }
-    const next = activeAt(segments, ms);
+    const next = activeAtTime(ms);
     setActiveIds((previous) =>
       previous.length === next.length && previous.every((v, i) => v === next[i])
         ? previous
         : next,
     );
-  }, [video, segments]);
+  }, [video, activeAtTime]);
   useEffect(() => {
     setActiveIds([]);
     setSelectedId(null);
@@ -45,17 +47,25 @@ export function useScriptSync(segments: Timed[], episodeId: string) {
       "ratechange",
       "ended",
     ];
-    events.forEach((e) => video.addEventListener(e, sync));
     let frame = 0;
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
     const update = () => {
+      frame = 0;
       sync();
-      frame = requestAnimationFrame(update);
+      if (!video.paused && !video.ended && !document.hidden) frame = requestAnimationFrame(update);
     };
-    frame = requestAnimationFrame(update);
-    sync();
+    const refresh = () => {
+      sync();
+      if (video.paused || video.ended || document.hidden) stop();
+      else if (!frame) frame = requestAnimationFrame(update);
+    };
+    events.forEach((event) => video.addEventListener(event, refresh));
+    document.addEventListener("visibilitychange", refresh);
+    refresh();
     return () => {
-      events.forEach((e) => video.removeEventListener(e, sync));
-      cancelAnimationFrame(frame);
+      events.forEach((event) => video.removeEventListener(event, refresh));
+      document.removeEventListener("visibilitychange", refresh);
+      stop();
     };
   }, [video, sync]);
   const seekTo = useCallback(

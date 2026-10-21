@@ -402,3 +402,46 @@ describe("current-draft autosave", () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 });
+
+it("reuses the same save key after an uncertain network result", async () => {
+  vi.mocked(api)
+    .mockRejectedValueOnce(new Error("网络连接中断"))
+    .mockResolvedValueOnce(result("需要保留的编辑"));
+  render(<Harness />);
+  fireEvent.change(screen.getByLabelText("当前工作文字"), {
+    target: { value: "需要保留的编辑" },
+  });
+  await tick();
+  expect(api).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    await flush.current!();
+  });
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(api).mock.calls[0][1]?.key).toBe(
+    vi.mocked(api).mock.calls[1][1]?.key,
+  );
+  expect(changed).toHaveBeenCalled();
+});
+
+it("merges an actual delta while preserving unrelated scenes and observations", async () => {
+  const initial = source();
+  vi.mocked(api).mockResolvedValueOnce({
+    kind: "script_delta",
+    id: initial.id,
+    episode_id: initial.episode_id,
+    base_revision: 1,
+    revision: 2,
+    changes: { segments: [{ ...initial.segments[0], text: "增量后的正文" }] },
+    removed: {},
+  });
+  render(<Harness initial={initial} />);
+  fireEvent.change(screen.getByLabelText("当前工作文字"), {
+    target: { value: "增量后的正文" },
+  });
+  await tick();
+  const updated = changed.mock.calls[0][0] as Script;
+  expect(updated.revision).toBe(2);
+  expect(updated.scenes).toEqual(initial.scenes);
+  expect(updated.evidence).toEqual(initial.evidence);
+  expect((screen.getByLabelText("当前工作文字") as HTMLTextAreaElement).value).toBe("增量后的正文");
+});

@@ -28,3 +28,10 @@
 - 公开检查：`.venv/bin/python scripts/check_public_release.py`。
 - 更新 docs/progress.md 与 docs/test-matrix.md。区分离线、浏览器、模型/R2、Docker/VPS 证据；历史验收不冒充本轮复验。
 - 公开版整理不授权新增付费模型请求或私人视频上传。远端推送、CI 和生产部署分别报告。
+
+## 工程优化约束
+
+- 工作台单段保存采用增量响应和稳定重试键；保留完整响应兼容、owner/CSRF/revision 与业务幂等。到期编辑重放只返回 410，不重做写入。
+- 预算默认 observe；enforce 必须显式配置预留/费率。未知费用不能当零或自动释放；核对需依据供应商账单明确操作。
+- PG 并发仅在独立 r2s_test_* 测试库执行。Compose 验收必须显式隔离，不读私人媒体/凭据，不调用真实模型/R2。
+- 评测以人工真值为前提；目前未提供，合成评测通过不表示真实准确率。配置/证据见 docs/optimization-2026-10-21.md。

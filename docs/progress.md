@@ -7,3 +7,5 @@
 本轮没有新增模型、私人视频上传或 R2 写入。测试结果与未验证边界见 [测试矩阵](test-matrix.md)。生产部署、人工真值集、200 集真实吞吐、500MiB 极限验收尚未完成。
 
 本轮干净环境通过 157 pytest、45 Vitest、ruff、tsc/Vite、OpenAPI 一致性、SQLite 迁移往返与 liveness；更新后的 Python/npm 锁文件审计无已知漏洞。详细证据边界见 [公开发布检查](public-release.md)。
+
+2026-10-21：已落实增量保存/稳定重试键、真实 PG 并发回归、播放区间索引与暂停停循环、SQL 分页、预算预留/核对、保留维护/运行状况、页面拆分/路由按需加载和离线多对多评测。具体配置与边界见 [工程优化](optimization-2026-10-21.md)。本机 168 pytest、51 Vitest、4 项独立真实 PG 并发测试、ruff、tsc/Vite、OpenAPI 通过。Compose 工作流已补，执行结果待核对；用户确认没有人工真值集，真实准确率不标记通过。

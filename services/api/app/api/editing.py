@@ -1,11 +1,19 @@
+from typing import Literal
 from fastapi import APIRouter, Request
 from sqlalchemy import select, or_
 from app.api.dependencies import db_for, user_for, episode_for
 from app.errors import AppError
 from app.models import tables as t
-from app.schemas.api import EditSegment, ResolveInput, SplitSegment, MergeSegments, CurrentRevision, CreateAction
+from app.schemas.api import (
+    EditSegment,
+    ResolveInput,
+    SplitSegment,
+    MergeSegments,
+    CurrentRevision,
+    CreateAction,
+)
 from app.schemas.script import Evidence, Verification, Segment, Scene, ReviewIssue, Character, uid
-from app.schemas.current import CurrentScriptOutput, current_view
+from app.schemas.current import CurrentScriptOutput, ScriptDelta, current_view, current_delta
 from app.pipelines.persistence import current_script, save_edit, canonical_character
 from app.workers.runtime import TERMINAL
 from app.verification.engine import expand_scenes
@@ -137,9 +145,18 @@ def split_segment(episode_id: str, segment_id: str, body: SplitSegment, request:
     return current_view(script)
 
 
-@router.patch("/episodes/{episode_id}/segments/{segment_id}", response_model=CurrentScriptOutput)
-def edit(episode_id: str, segment_id: str, body: EditSegment, request: Request):
+@router.patch(
+    "/episodes/{episode_id}/segments/{segment_id}", response_model=CurrentScriptOutput | ScriptDelta
+)
+def edit(
+    episode_id: str,
+    segment_id: str,
+    body: EditSegment,
+    request: Request,
+    response_mode: Literal["full", "delta"] = "full",
+):
     db, episode, script = writable(request, episode_id, body.expected_revision)
+    previous = current_view(script) if response_mode == "delta" else None
     segment = segment_for(script, segment_id)
     before = segment.model_dump()
     changes = body.model_dump(exclude_unset=True, exclude={"expected_revision", "confirm", "scene"})
@@ -183,7 +200,8 @@ def edit(episode_id: str, segment_id: str, body: EditSegment, request: Request):
         )
     expand_scenes(script)
     save_edit(db, episode, script, before, segment, user_for(request).id, "人工修改片段")
-    return current_view(script)
+    result = current_view(script)
+    return current_delta(previous, result) if previous else result
 
 
 @router.post("/review-issues/{issue_id}/resolve", response_model=CurrentScriptOutput)
@@ -308,7 +326,9 @@ def merge_segments(episode_id: str, body: MergeSegments, request: Request):
         or first.delivery != second.delivery
         or first.delivery == "unknown"
     ):
-        raise AppError("INVALID_MERGE", "只能合并同一场次、同一角色且发声方式一致的相邻对白；请先确认发声方式", 422)
+        raise AppError(
+            "INVALID_MERGE", "只能合并同一场次、同一角色且发声方式一致的相邻对白；请先确认发声方式", 422
+        )
     before = [first.model_dump(), second.model_dump()]
     first.text = first.text + "\n" + second.text
     first.original_text = first.original_text + "\n" + second.original_text
@@ -337,10 +357,15 @@ def create_action(episode_id: str, body: CreateAction, request: Request):
     if not body.text.strip():
         raise AppError("INVALID_ACTION", "请填写原片中可观察的动作", 422)
     segment = Segment(
-        id=uid(), scene_id=scene.id, type="action",
+        id=uid(),
+        scene_id=scene.id,
+        type="action",
         character_id=assign_character(db, episode, script, body.character_id),
-        text=body.text.strip(), original_text="",
-        start_ms=body.start_ms, end_ms=body.end_ms, timing_quality="manual",
+        text=body.text.strip(),
+        original_text="",
+        start_ms=body.start_ms,
+        end_ms=body.end_ms,
+        timing_quality="manual",
         verification=Verification(reasons=["manual_action_unconfirmed"]),
     )
     human_evidence(script, segment, user_for(request).id, segment.text)

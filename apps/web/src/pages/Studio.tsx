@@ -1,440 +1,49 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Link,
-  NavLink,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Download,
   FileText,
   Film,
-  LoaderCircle,
   Pause,
-  Play,
   Redo2,
   RefreshCw,
   Search,
   Undo2,
   Users,
   X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
-import { api } from "../lib/api/client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { GenerationPreview } from "../components/GenerationPreview";
+import { SegmentEditor, type SaveState } from "../components/SegmentEditor";
+import { DialogueList } from "../components/studio/DialogueList";
+import { Timeline, type Thumbnails } from "../components/studio/Timeline";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
-import { SegmentEditor, type SaveState } from "../components/SegmentEditor";
-import { GenerationPreview } from "../components/GenerationPreview";
 import { useGenerationPreview } from "../hooks/useGenerationPreview";
 import { useScriptSync } from "../hooks/useScriptSync";
+import { api } from "../lib/api/client";
 import {
-  useOverview,
-  useRoles,
   editorUrl,
   readPreferences,
+  useOverview,
+  useRoles,
   type EpisodeSummary,
   type Paged,
 } from "../lib/product";
-import type { Script, Screenplay, Segment, Job } from "../lib/types";
-import { terminal, timecode, stageNames, deliverySuffix } from "../lib/types";
 import { rememberEpisode } from "../lib/recent";
 import { subtitleTextDifferences } from "../lib/subtitle-text";
+import type { Job, Screenplay, Script, Segment } from "../lib/types";
+import { stageNames, terminal, timecode } from "../lib/types";
 import { Loading, State } from "./ProductPages";
-type Frame = {
-  time_ms: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-type Thumbnails = {
-  state: string;
-  sprite_asset_id?: string;
-  sprite_width?: number;
-  sprite_height?: number;
-  frames: Frame[];
-  job_id?: string;
-};
-function Thumbnail({
-  data,
-  at,
-  width = 64,
-}: {
-  data?: Thumbnails;
-  at: number;
-  width?: number;
-}) {
-  const frame = data?.frames.reduce<Frame | undefined>(
-    (best, item) =>
-      !best || Math.abs(item.time_ms - at) < Math.abs(best.time_ms - at)
-        ? item
-        : best,
-    undefined,
-  );
-  if (!frame || !data?.sprite_asset_id)
-    return (
-      <span
-        className="frame-placeholder"
-        style={{ width, height: width * 0.625 }}
-      >
-        <Film size={15} />
-      </span>
-    );
-  const scale = width / frame.width;
-  return (
-    <span
-      className="video-frame"
-      role="img"
-      aria-label={`视频 ${timecode(frame.time_ms)} 预览帧`}
-      style={{
-        width,
-        height: frame.height * scale,
-        backgroundImage: `url(/api/v1/images/${data.sprite_asset_id})`,
-        backgroundPosition: `${-frame.x * scale}px ${-frame.y * scale}px`,
-        backgroundSize: `${data.sprite_width! * scale}px ${data.sprite_height! * scale}px`,
-      }}
-    />
-  );
-}
-function Timeline({
-  data,
-  duration,
-  clock,
-  segments,
-  onSeek,
-}: {
-  data?: Thumbnails;
-  duration: number;
-  clock: number;
-  segments: Segment[];
-  onSeek: (ms: number) => void;
-}) {
-  const [zoom, setZoom] = useState(1);
-  return (
-    <section className="studio-timeline product-card">
-      <div className="card-heading">
-        <h2>
-          视频时间轴 <small>本集专属</small>
-        </h2>
-        <div className="timeline-zoom">
-          <button
-            aria-label="缩小时间轴"
-            onClick={() => setZoom(Math.max(1, zoom - 1))}
-          >
-            <ZoomOut size={15} />
-          </button>
-          <input
-            aria-label="时间轴缩放"
-            type="range"
-            min={1}
-            max={5}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-          />
-          <button
-            aria-label="放大时间轴"
-            onClick={() => setZoom(Math.min(5, zoom + 1))}
-          >
-            <ZoomIn size={15} />
-          </button>
-        </div>
-      </div>
-      <div className="timeline-scroll">
-        <div
-          className="timeline-track"
-          style={{ width: `${zoom * 100}%` }}
-          role="slider"
-          tabIndex={0}
-          aria-label="视频定位"
-          aria-valuemin={0}
-          aria-valuemax={duration}
-          aria-valuenow={clock}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-              e.preventDefault();
-              onSeek(
-                Math.max(
-                  0,
-                  Math.min(
-                    duration - 1,
-                    clock + (e.key === "ArrowRight" ? 1000 : -1000),
-                  ),
-                ),
-              );
-            }
-          }}
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            onSeek(
-              Math.max(
-                0,
-                Math.min(
-                  duration - 1,
-                  Math.round(((e.clientX - rect.left) / rect.width) * duration),
-                ),
-              ),
-            );
-          }}
-        >
-          <div className="timeline-frames">
-            {Array.from({ length: 12 * zoom }, (_, i) => (
-              <Thumbnail
-                key={i}
-                data={data}
-                at={Math.round((i / (12 * zoom)) * duration)}
-                width={80}
-              />
-            ))}
-          </div>
-          <div className="timeline-intervals">
-            {segments
-              .filter((s) => s.type === "dialogue")
-              .map((s) => (
-                <i
-                  key={s.id}
-                  style={{
-                    left: `${(s.start_ms / duration) * 100}%`,
-                    width: `${((s.end_ms - s.start_ms) / duration) * 100}%`,
-                  }}
-                />
-              ))}
-          </div>
-          <span
-            className="timeline-playhead"
-            style={{ left: `${(clock / duration) * 100}%` }}
-          />
-          <div className="timeline-ticks">
-            {Array.from({ length: 7 * zoom }, (_, i) => (
-              <small key={i}>
-                {timecode(Math.round((i / (7 * zoom - 1)) * duration)).slice(
-                  0,
-                  5,
-                )}
-              </small>
-            ))}
-          </div>
-        </div>
-      </div>
-      {!data?.frames.length && (
-        <p className="timeline-note">
-          {data?.state === "failed"
-            ? "预览帧准备失败，仍可通过时间轴定位。"
-            : "正在准备视频预览帧；时间定位可继续使用。"}
-        </p>
-      )}
-    </section>
-  );
-}
-function DialogueList({
-  rows,
-  script,
-  selected,
-  active,
-  thumbnails,
-  onSelect,
-  follow,
-  paused,
-  onUserScroll,
-  onResume,
-  textDifferenceIds,
-}: {
-  rows: Segment[];
-  script: Script;
-  selected: string | null;
-  active: string[];
-  thumbnails?: Thumbnails;
-  onSelect: (s: Segment) => void;
-  follow: boolean;
-  paused: boolean;
-  onUserScroll: () => void;
-  onResume: () => void;
-  textDifferenceIds: ReadonlySet<string>;
-}) {
-  const container = useRef<HTMLDivElement>(null),
-    heights = useRef(new Map<string, number>());
-  const [scroll, setScroll] = useState(0),
-    [height, setHeight] = useState(600),
-    [measure, setMeasure] = useState(0);
-  const offsets = useMemo(() => {
-    const values = [0];
-    for (const s of rows)
-      values.push(
-        values.at(-1)! +
-          (heights.current.get(s.id) ??
-            Math.max(70, Math.ceil(s.text.length / 22) * 23 + 26)),
-      );
-    return values;
-  }, [rows, measure]);
-  useEffect(() => {
-    const node = container.current;
-    if (!node) return;
-    const observer = new ResizeObserver(() => setHeight(node.clientHeight));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  const observers = useRef(new Map<string, ResizeObserver>());
-  useEffect(
-    () => () => {
-      observers.current.forEach((o) => o.disconnect());
-    },
-    [],
-  );
-  const measureRow = (id: string, node: HTMLDivElement | null) => {
-    observers.current.get(id)?.disconnect();
-    observers.current.delete(id);
-    if (!node) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const value = Math.ceil(
-        entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height,
-      );
-      if (heights.current.get(id) !== value) {
-        heights.current.set(id, value);
-        setMeasure((n) => n + 1);
-      }
-    });
-    observer.observe(node);
-    observers.current.set(id, observer);
-  };
-  const visibleStart = Math.max(
-    0,
-    offsets.findIndex((value) => value > scroll) - 2,
-  );
-  let visibleEnd = offsets.findIndex((value) => value > scroll + height + 300);
-  if (visibleEnd < 0) visibleEnd = rows.length;
-  visibleEnd = Math.min(rows.length, Math.max(visibleStart + 8, visibleEnd));
-  useEffect(() => {
-    const node = container.current;
-    if (!node || paused) return;
-    const target = follow ? active[0] : selected;
-    if (!target) return;
-    const index = rows.findIndex((s) => s.id === target);
-    if (index < 0) return;
-    const top = offsets[index],
-      bottom = offsets[index + 1];
-    if (
-      top < node.scrollTop + 40 ||
-      bottom > node.scrollTop + node.clientHeight - 25
-    ) {
-      node.scrollTo({ top: Math.max(0, top - node.clientHeight * 0.25) });
-      setScroll(Math.max(0, top - node.clientHeight * 0.25));
-    }
-  }, [active.join(","), selected, follow, paused, rows, offsets]);
-  const names = new Map(script.characters.map((c) => [c.id, c.name]));
-  const scenes = new Map(script.scenes.map((s) => [s.id, s]));
-  return (
-    <div className="dialogue-list-shell">
-      {(!follow || paused) && (
-        <button className="resume-follow" onClick={onResume}>
-          恢复播放跟随
-        </button>
-      )}
-      <div className="dialogue-table-head" aria-hidden="true">
-        <span>#</span>
-        <span>时间段</span>
-        <span>预览帧</span>
-        <span>台词内容</span>
-        <span>角色</span>
-        <span>状态</span>
-      </div>
-      <div
-        className="dialogue-scroll"
-        ref={container}
-        onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
-        onWheel={onUserScroll}
-        onTouchMove={onUserScroll}
-        role="list"
-        aria-label="剧本条目"
-      >
-        <div
-          style={{
-            paddingTop: offsets[visibleStart],
-            paddingBottom: offsets.at(-1)! - offsets[visibleEnd],
-          }}
-        >
-          {rows.slice(visibleStart, visibleEnd).map((s, i) => {
-            const index = visibleStart + i;
-            return (
-              <div
-                key={s.id}
-                ref={(node) => measureRow(s.id, node)}
-                className={`dialogue-row ${selected === s.id ? "selected" : ""} ${active.includes(s.id) ? "is-active" : ""} ${s.type !== "dialogue" ? "is-action" : ""}`}
-                data-segment-id={s.id}
-                role="listitem"
-              >
-                <button
-                  className="dialogue-row-button"
-                  onClick={() => onSelect(s)}
-                >
-                  <span className="dialogue-index">{index + 1}</span>
-                  <span className="dialogue-time">
-                    {timecode(s.start_ms).slice(0, 8)}
-                    <small>{timecode(s.end_ms).slice(0, 8)}</small>
-                  </span>
-                  <Thumbnail data={thumbnails} at={s.start_ms} />
-                  <span className="dialogue-text">
-                    {index === 0 || rows[index - 1]?.scene_id !== s.scene_id ? (
-                      <small className="scene-group-label">
-                        {scenes.get(s.scene_id)?.heading || "场次待确认"}
-                      </small>
-                    ) : null}
-                    {s.type === "action"
-                      ? "△ "
-                      : s.type === "narration"
-                        ? "旁白："
-                        : ""}
-                    {s.text}
-                    {textDifferenceIds.has(s.id) && (
-                      <small className="subtitle-text-hint">
-                        字幕用字有差异
-                      </small>
-                    )}
-                  </span>
-                  <span className="dialogue-role">
-                    {s.type === "dialogue"
-                      ? (names.get(s.character_id ?? "") ?? "未知人物") +
-                        deliverySuffix(s.delivery)
-                      : s.type === "action"
-                        ? "动作"
-                        : "旁白"}
-                  </span>
-                  <span className="dialogue-state">
-                    {s.verification.status === "human_verified" ? (
-                      <State tone="ready">人工确认</State>
-                    ) : (s.type === "dialogue" &&
-                        (!s.character_id || s.delivery === "unknown")) ||
-                      s.verification.requires_human_review ? (
-                      <State tone="warning">待确认</State>
-                    ) : s.verification.reasons.some(
-                        (r) => r.startsWith("manual") || r.startsWith("user"),
-                      ) ? (
-                      <State>已修改</State>
-                    ) : (
-                      <State>未校对</State>
-                    )}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {!rows.length && (
-          <div className="empty-state">
-            <p>没有匹配的条目</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 export function Studio() {
   const { episodeId = "", projectId = "" } = useParams();
   return (
@@ -493,7 +102,12 @@ function StudioEpisode({
       api<Paged<EpisodeSummary>>(
         `/projects/${projectId}/episode-summaries?page_size=200`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: (q) =>
+      q.state.data?.items.some(
+        (e) => e.edit_locked || e.status_tone === "working",
+      )
+        ? 5000
+        : false,
   });
   const episode = episodes.data?.items.find((e) => e.id === episodeId),
     episodeIndex =
@@ -501,7 +115,8 @@ function StudioEpisode({
   const jobs = useQuery({
     queryKey: ["jobs", episodeId],
     queryFn: () => api<Job[]>(`/episodes/${episodeId}/jobs`),
-    refetchInterval: 3000,
+    refetchInterval: (q) =>
+      q.state.data?.some((j) => !terminal(j.state)) ? 3000 : false,
   });
   const modelJobs =
     jobs.data?.filter((j) => j.kind === "analyze" || j.kind === "range") ?? [];

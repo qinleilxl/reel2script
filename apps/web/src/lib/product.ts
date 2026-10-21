@@ -78,7 +78,7 @@ export const useOverview = (id: string) =>
   useQuery({
     queryKey: ["overview", id],
     queryFn: () => api<Overview>(`/projects/${id}/overview`),
-    refetchInterval: 15000,
+    refetchInterval: (q) => q.state.data?.project.processing_count ? 15000 : false,
   });
 export const useRoles = (id: string) =>
   useQuery({

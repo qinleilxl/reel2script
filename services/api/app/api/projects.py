@@ -13,7 +13,7 @@ MODEL_KINDS = ["analyze", "range"]
 WORK_KINDS = ["analyze", "range", "prepare", "import"]
 
 
-def episode_query():
+def episode_query(owner_id=None):
     ranked = (
         select(
             t.AnalysisRun.episode_id,
@@ -28,13 +28,14 @@ def episode_query():
             )
             .label("rn"),
         )
-        .where(t.AnalysisRun.kind.in_(MODEL_KINDS))
+        .where(t.AnalysisRun.kind.in_(MODEL_KINDS), t.AnalysisRun.owner_id == owner_id if owner_id else True)
         .subquery()
     )
     active = (
         select(t.AnalysisRun.episode_id, func.count().label("active_count"))
         .where(
             t.AnalysisRun.kind.in_(WORK_KINDS),
+            t.AnalysisRun.owner_id == owner_id if owner_id else True,
             t.AnalysisRun.state.not_in(TERMINAL),
         )
         .group_by(t.AnalysisRun.episode_id)
@@ -44,6 +45,7 @@ def episode_query():
         select(t.AnalysisRun.episode_id, func.count().label("model_active_count"))
         .where(
             t.AnalysisRun.kind.in_(MODEL_KINDS),
+            t.AnalysisRun.owner_id == owner_id if owner_id else True,
             or_(t.AnalysisRun.state.not_in(TERMINAL), t.AnalysisRun.lease_owner.is_not(None)),
         )
         .group_by(t.AnalysisRun.episode_id)
@@ -84,7 +86,12 @@ def episode_query():
             active.c.episode_id == t.Episode.id,
         )
         .outerjoin(model_active, model_active.c.episode_id == t.Episode.id)
-        .where(t.Episode.deleted_at.is_(None))
+        .where(
+            t.Episode.deleted_at.is_(None),
+            t.Episode.project_id.in_(select(t.Project.id).where(t.Project.owner_id == owner_id))
+            if owner_id
+            else True,
+        )
     )
 
 
@@ -141,8 +148,8 @@ def episode_output(row):
     }
 
 
-def summary_query():
-    episodes = episode_query().subquery()
+def summary_query(owner_id=None):
+    episodes = episode_query(owner_id).subquery()
     metrics = (
         select(
             episodes.c.project_id,
@@ -162,6 +169,9 @@ def summary_query():
         select(t.Character.project_id, func.count().label("character_count"))
         .where(
             t.Character.merged_into_id.is_(None),
+            t.Character.project_id.in_(select(t.Project.id).where(t.Project.owner_id == owner_id))
+            if owner_id
+            else True,
             t.Character.deleted_at.is_(None),
         )
         .group_by(t.Character.project_id)
@@ -221,34 +231,56 @@ def project_summaries(
     genre: str = "",
 ):
     db, user = db_for(request), user_for(request)
-    query = summary_query().where(t.Project.owner_id == user.id)
-    # Summary rows contain no screenplay/raw payload. One fixed-count SQL query for the entire library.
-    all_items = [
-        project_output(row)
-        for row in db.execute(
-            query.order_by(t.Project.updated_at.desc().nullslast(), t.Project.created_at.desc())
-        )
-    ]
-    stats = {
-        "total": len(all_items),
-        "processing": sum(p["status"] == "processing" for p in all_items),
-        "review": sum(p["status"] == "review" for p in all_items),
-        "completed": sum(p["status"] == "completed" for p in all_items),
-    }
-    items = [
-        p
-        for p in all_items
-        if (not search or search.casefold() in p["name"].casefold())
-        and (not status or p["status"] == status)
-        and (not genre or p["genre"] == genre)
-    ]
+    query = summary_query(user.id).where(t.Project.owner_id == user.id)
+    # Filter/page in SQL; stats remain scoped to the owner's complete library.
+    columns = query.selected_columns
+    project_state = case(
+        (columns.processing_count > 0, "processing"),
+        (and_(columns.episode_count > 0, columns.reviewed_count == columns.episode_count), "completed"),
+        (columns.generated_count > 0, "review"),
+        else_="draft",
+    )
+    aggregate = query.add_columns(project_state.label("project_status")).subquery()
+    stats_row = db.execute(
+        select(
+            func.count().label("total"),
+            func.coalesce(func.sum(case((aggregate.c.project_status == "processing", 1), else_=0)), 0).label(
+                "processing"
+            ),
+            func.coalesce(func.sum(case((aggregate.c.project_status == "review", 1), else_=0)), 0).label(
+                "review"
+            ),
+            func.coalesce(func.sum(case((aggregate.c.project_status == "completed", 1), else_=0)), 0).label(
+                "completed"
+            ),
+        ).select_from(aggregate)
+    ).one()
+    filtered = query
+    if search:
+        filtered = filtered.where(t.Project.name.icontains(search, autoescape=True))
+    if genre:
+        filtered = filtered.where(t.Project.genre == genre)
+    if status:
+        filtered = filtered.where(project_state == status)
+    total = db.scalar(select(func.count()).select_from(filtered.subquery()))
+    rows = db.execute(
+        filtered.order_by(t.Project.updated_at.desc().nullslast(), t.Project.created_at.desc(), t.Project.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    genres = db.scalars(
+        select(t.Project.genre)
+        .where(t.Project.owner_id == user.id, t.Project.deleted_at.is_(None), t.Project.genre != "")
+        .distinct()
+        .order_by(t.Project.genre)
+    ).all()
     return {
-        "items": items[(page - 1) * page_size : page * page_size],
-        "total": len(items),
+        "items": [project_output(row) for row in rows],
+        "total": total,
         "page": page,
         "page_size": page_size,
-        "stats": stats,
-        "genres": sorted({p["genre"] for p in all_items if p["genre"]}),
+        "stats": dict(stats_row._mapping),
+        "genres": genres,
     }
 
 
@@ -263,7 +295,7 @@ def episode_summaries(
 ):
     db, user = db_for(request), user_for(request)
     project_for(db, user.id, project_id)
-    query = episode_query().where(t.Episode.project_id == project_id)
+    query = episode_query(user.id).where(t.Episode.project_id == project_id)
     if search:
         query = query.where(t.Episode.title.icontains(search, autoescape=True))
     if status == "missing":
@@ -289,12 +321,15 @@ def overview(project_id: str, request: Request):
     db, user = db_for(request), user_for(request)
     project_for(db, user.id, project_id)
     summary = db.execute(
-        summary_query().where(t.Project.id == project_id, t.Project.owner_id == user.id)
+        summary_query(user.id).where(t.Project.id == project_id, t.Project.owner_id == user.id)
     ).one()
     episodes = [
         episode_output(row)
         for row in db.execute(
-            episode_query().where(t.Episode.project_id == project_id).order_by(t.Episode.episode_no).limit(5)
+            episode_query(user.id)
+            .where(t.Episode.project_id == project_id)
+            .order_by(t.Episode.episode_no)
+            .limit(5)
         )
     ]
     refs = references(db, project_id)

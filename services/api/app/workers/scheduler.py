@@ -79,6 +79,15 @@ def reconcile():
         for item in missing:
             item.status, item.next_attempt_at = "pending", now()
         db.commit()
+    # Do not hold ticket/replay locks while taking owner admission locks.
+    from app.workers.maintenance import maintain
+    from app.config import settings
+
+    with session_factory()() as metadata_db:
+        maintained = maintain(metadata_db, settings())
+        metadata_db.commit()
+    if any(maintained.values()):
+        log.info("maintenance_completed counts=%s", maintained)
 
 
 if __name__ == "__main__":

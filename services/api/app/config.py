@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     session_secret: SecretStr = SecretStr("")
     session_ttl_seconds: int = 43200
+    edit_replay_retention_days: int = Field(default=7, ge=1)
+    maintenance_batch_size: int = Field(default=500, ge=1, le=5000)
+    model_budget_mode: Literal["observe", "enforce"] = "observe"
+    omni_call_reservation_cny: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    owner_model_budget_cny: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    project_model_budget_cny: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     r2_endpoint: str = ""
     r2_bucket: str = ""
     r2_access_key_id: SecretStr = SecretStr("")

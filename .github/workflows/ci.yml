@@ -26,6 +26,7 @@ jobs:
       - run: alembic -c services/api/alembic.ini upgrade head
       - run: alembic -c services/api/alembic.ini downgrade base
       - run: alembic -c services/api/alembic.ini upgrade head
+      - run: R2S_TEST_POSTGRES_ADMIN_DSN="$DATABASE_URL" python scripts/run_pg_tests.py
       - run: pytest --cov=services/api/app
       - run: PYTHONPATH=services/api python scripts/export_openapi.py
       - run: git diff --exit-code docs/openapi.json

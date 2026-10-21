@@ -5,6 +5,132 @@
     "version": "2.1"
   },
   "paths": {
+    "/api/v1/operations/status": {
+      "get": {
+        "summary": "Operations",
+        "operationId": "operations_api_v1_operations_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budget-reservations/{ticket_id}/reconcile": {
+      "post": {
+        "summary": "Reconcile Budget",
+        "operationId": "reconcile_budget_api_v1_budget_reservations__ticket_id__reconcile_post",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReconciliation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budget-reservations": {
+      "get": {
+        "summary": "Unknown Budgets",
+        "operationId": "unknown_budgets_api_v1_budget_reservations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model-usages/{usage_id}/reconcile": {
+      "post": {
+        "summary": "Reconcile Legacy Usage",
+        "operationId": "reconcile_legacy_usage_api_v1_model_usages__usage_id__reconcile_post",
+        "parameters": [
+          {
+            "name": "usage_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Usage Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReconciliation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/episodes/{episode_id}": {
       "patch": {
         "summary": "Rename Episode",
@@ -2558,6 +2684,20 @@
               "type": "string",
               "title": "Segment Id"
             }
+          },
+          {
+            "name": "response_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "full",
+                "delta"
+              ],
+              "type": "string",
+              "default": "full",
+              "title": "Response Mode"
+            }
           }
         ],
         "requestBody": {
@@ -2576,7 +2716,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentScriptOutput"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CurrentScriptOutput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScriptDelta"
+                    }
+                  ],
+                  "title": "Response Edit Api V1 Episodes  Episode Id  Segments  Segment Id  Patch"
                 }
               }
             }
@@ -3473,6 +3621,35 @@
           "episode_ids"
         ],
         "title": "BatchInput"
+      },
+      "BudgetReconciliation": {
+        "properties": {
+          "amount_cny": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount Cny"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount_cny",
+          "note"
+        ],
+        "title": "BudgetReconciliation"
       },
       "Character": {
         "properties": {
@@ -5295,6 +5472,58 @@
           "lines"
         ],
         "title": "ScreenplayScene"
+      },
+      "ScriptDelta": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "script_delta"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "episode_id": {
+            "type": "string",
+            "title": "Episode Id"
+          },
+          "base_revision": {
+            "type": "integer",
+            "title": "Base Revision"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "changes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Changes"
+          },
+          "removed": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Removed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "episode_id",
+          "base_revision",
+          "revision",
+          "changes",
+          "removed"
+        ],
+        "title": "ScriptDelta"
       },
       "SplitSegment": {
         "properties": {

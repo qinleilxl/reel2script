@@ -35,3 +35,19 @@ describe("shared half-open media clock", () => {
     expect(result.current.selectedId).toBe(null);
   });
 });
+
+it("does not schedule frame loops while paused and stops on pause/hidden",()=>{
+ const raf=vi.spyOn(window,"requestAnimationFrame").mockReturnValue(12);
+ const cancel=vi.spyOn(window,"cancelAnimationFrame").mockImplementation(()=>{});
+ const {result,unmount}=renderHook(()=>useScriptSync(segments,"one"));
+ const video=document.createElement("video");
+ let paused=true;
+ Object.defineProperty(video,"paused",{get:()=>paused});
+ act(()=>result.current.videoRef(video));
+ expect(raf).not.toHaveBeenCalled();
+ act(()=>{paused=false;video.dispatchEvent(new Event("play"));});
+ expect(raf).toHaveBeenCalledTimes(1);
+ act(()=>{paused=true;video.dispatchEvent(new Event("pause"));});
+ expect(cancel).toHaveBeenCalledWith(12);
+ unmount();raf.mockRestore();cancel.mockRestore();
+});

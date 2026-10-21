@@ -1,5 +1,7 @@
 """Versioned configured unit rates; absent billing data or missing modalities stays unknown."""
 
+import math
+
 
 def estimate_cost(model, usage, config):
     rates = config.model_unit_prices.get(model)
@@ -26,7 +28,14 @@ def estimate_cost(model, usage, config):
         value = usage
         for key in path.split("."):
             value = value.get(key) if isinstance(value, dict) else None
-        if not isinstance(value, (float, int)) or rates[path] < 0:
+        if (
+            not isinstance(value, (float, int))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or value < 0
+            or not math.isfinite(rates[path])
+            or rates[path] < 0
+        ):
             return None
         cost += value * rates[path]
     return cost

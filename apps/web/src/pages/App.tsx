@@ -29,21 +29,68 @@ import {
 } from "lucide-react";
 import { api, ApiError, setCsrf } from "../lib/api/client";
 import { Button } from "../components/ui/button";
-import {
-  MyProjects,
-  NewProject,
-  ProjectLayout,
-  ProjectOverview,
-  ProjectEpisodes,
-  ProjectSettings,
-  ProjectCharacters,
-  ProjectExport,
-  AccountSettings,
-  ProjectActivity,
-} from "./ProductPages";
-import { GuidePage } from "./Library";
-import { SeriesPage } from "./Series";
-import { BatchImportPage } from "./BatchImport";
+import { RouteBoundary } from "../components/ui/route-boundary";
+const MyProjects = lazy(() =>
+  import("./product/library").then((module) => ({
+    default: module.MyProjects,
+  })),
+);
+const NewProject = lazy(() =>
+  import("./product/project-form").then((module) => ({
+    default: module.NewProject,
+  })),
+);
+const ProjectLayout = lazy(() =>
+  import("./product/layout").then((module) => ({
+    default: module.ProjectLayout,
+  })),
+);
+const ProjectOverview = lazy(() =>
+  import("./product/overview").then((module) => ({
+    default: module.ProjectOverview,
+  })),
+);
+const ProjectEpisodes = lazy(() =>
+  import("./product/episodes").then((module) => ({
+    default: module.ProjectEpisodes,
+  })),
+);
+const ProjectSettings = lazy(() =>
+  import("./product/project-form").then((module) => ({
+    default: module.ProjectSettings,
+  })),
+);
+const ProjectCharacters = lazy(() =>
+  import("./product/characters").then((module) => ({
+    default: module.ProjectCharacters,
+  })),
+);
+const ProjectExport = lazy(() =>
+  import("./product/export").then((module) => ({
+    default: module.ProjectExport,
+  })),
+);
+const AccountSettings = lazy(() =>
+  import("./product/account").then((module) => ({
+    default: module.AccountSettings,
+  })),
+);
+const ProjectActivity = lazy(() =>
+  import("./product/activity").then((module) => ({
+    default: module.ProjectActivity,
+  })),
+);
+const GuidePage = lazy(() =>
+  import("./Library").then((module) => ({ default: module.GuidePage })),
+);
+const SeriesPage = lazy(() =>
+  import("./Series").then((module) => ({ default: module.SeriesPage })),
+);
+const BatchImportPage = lazy(() =>
+  import("./BatchImport").then((module) => ({
+    default: module.BatchImportPage,
+  })),
+);
 type User = { id: string; email: string; csrf_token: string };
 const Studio = lazy(() =>
   import("./Studio").then((module) => ({ default: module.Studio })),
@@ -292,68 +339,87 @@ function AppShell({ user }: { user: User }) {
             {error}
           </p>
         )}
-        <Routes>
-          <Route path="/" element={<Navigate to="/projects" replace />} />
-          <Route path="/login" element={<Navigate to="/projects" replace />} />
-          <Route path="/projects" element={<MyProjects />} />
-          <Route path="/projects/new" element={<NewProject />} />
-          <Route path="/projects/:projectId" element={<ProjectLayout />}>
-            <Route index element={<ProjectOverview />} />
-            <Route path="episodes" element={<ProjectEpisodes />} />
-            <Route path="characters" element={<ProjectCharacters />} />
-            <Route path="export" element={<ProjectExport userId={user.id} />} />
-            <Route path="settings" element={<ProjectSettings />} />
-            <Route path="scripts" element={<SeriesPage />} />
-            <Route path="activity" element={<ProjectActivity />} />
-            <Route
-              path="import"
-              element={<BatchImportPage userId={user.id} />}
-            />
-            <Route
-              path="episodes/new"
-              element={<BatchImportPage userId={user.id} singleFile />}
-            />
-          </Route>
-          <Route
-            path="/projects/:projectId/episodes/:episodeId/editor"
-            element={<StudioPage />}
-          />
-          <Route
-            path="/projects/:projectId/episodes/:episodeId/processing"
-            element={<StudioPage />}
-          />
-          <Route
-            path="/studio/:projectId/:episodeId"
-            element={<LegacyStudio />}
-          />
-          <Route path="/settings" element={<AccountSettings user={user} />} />
-          <Route path="/guide" element={<GuidePage />} />
-          <Route
-            path="/episodes"
-            element={<Navigate to="/projects" replace />}
-          />
-          <Route
-            path="/activity"
-            element={<Navigate to="/projects" replace />}
-          />
-          <Route
-            path="*"
-            element={
-              <main className="product-page">
-                <div className="empty-state">
-                  <FolderClosed size={30} />
-                  <h1>没有找到这个页面</h1>
-                  <Button asChild>
-                    <Link to="/projects">
-                      返回我的短剧
-                      <ArrowRight size={14} />
-                    </Link>
-                  </Button>
-                </div>
-              </main>
+        <RouteBoundary resetKey={location.pathname}>
+          <Suspense
+            fallback={
+              <div className="empty-state" role="status">
+                正在打开页面…
+              </div>
             }
-          />
-        </Routes>
+          >
+            <Routes>
+              <Route path="/" element={<Navigate to="/projects" replace />} />
+              <Route
+                path="/login"
+                element={<Navigate to="/projects" replace />}
+              />
+              <Route path="/projects" element={<MyProjects />} />
+              <Route path="/projects/new" element={<NewProject />} />
+              <Route path="/projects/:projectId" element={<ProjectLayout />}>
+                <Route index element={<ProjectOverview />} />
+                <Route path="episodes" element={<ProjectEpisodes />} />
+                <Route path="characters" element={<ProjectCharacters />} />
+                <Route
+                  path="export"
+                  element={<ProjectExport userId={user.id} />}
+                />
+                <Route path="settings" element={<ProjectSettings />} />
+                <Route path="scripts" element={<SeriesPage />} />
+                <Route path="activity" element={<ProjectActivity />} />
+                <Route
+                  path="import"
+                  element={<BatchImportPage userId={user.id} />}
+                />
+                <Route
+                  path="episodes/new"
+                  element={<BatchImportPage userId={user.id} singleFile />}
+                />
+              </Route>
+              <Route
+                path="/projects/:projectId/episodes/:episodeId/editor"
+                element={<StudioPage />}
+              />
+              <Route
+                path="/projects/:projectId/episodes/:episodeId/processing"
+                element={<StudioPage />}
+              />
+              <Route
+                path="/studio/:projectId/:episodeId"
+                element={<LegacyStudio />}
+              />
+              <Route
+                path="/settings"
+                element={<AccountSettings user={user} />}
+              />
+              <Route path="/guide" element={<GuidePage />} />
+              <Route
+                path="/episodes"
+                element={<Navigate to="/projects" replace />}
+              />
+              <Route
+                path="/activity"
+                element={<Navigate to="/projects" replace />}
+              />
+              <Route
+                path="*"
+                element={
+                  <main className="product-page">
+                    <div className="empty-state">
+                      <FolderClosed size={30} />
+                      <h1>没有找到这个页面</h1>
+                      <Button asChild>
+                        <Link to="/projects">
+                          返回我的短剧
+                          <ArrowRight size={14} />
+                        </Link>
+                      </Button>
+                    </div>
+                  </main>
+                }
+              />
+            </Routes>
+          </Suspense>
+        </RouteBoundary>
       </div>
     </div>
   );

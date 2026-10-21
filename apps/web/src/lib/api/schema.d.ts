@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/v1/operations/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations */
+        get: operations["operations_api_v1_operations_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget-reservations/{ticket_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile Budget */
+        post: operations["reconcile_budget_api_v1_budget_reservations__ticket_id__reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget-reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unknown Budgets */
+        get: operations["unknown_budgets_api_v1_budget_reservations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-usages/{usage_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile Legacy Usage */
+        post: operations["reconcile_legacy_usage_api_v1_model_usages__usage_id__reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/episodes/{episode_id}": {
         parameters: {
             query?: never;
@@ -1225,6 +1293,13 @@ export interface components {
              */
             replace_existing: boolean;
         };
+        /** BudgetReconciliation */
+        BudgetReconciliation: {
+            /** Amount Cny */
+            amount_cny: number | string;
+            /** Note */
+            note: string;
+        };
         /** Character */
         Character: {
             /** Id */
@@ -1895,6 +1970,30 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["ScreenplayLine"][];
         };
+        /** ScriptDelta */
+        ScriptDelta: {
+            /**
+             * Kind
+             * @default script_delta
+             */
+            kind: string;
+            /** Id */
+            id: string;
+            /** Episode Id */
+            episode_id: string;
+            /** Base Revision */
+            base_revision: number;
+            /** Revision */
+            revision: number;
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            };
+            /** Removed */
+            removed: {
+                [key: string]: string[];
+            };
+        };
         /** SplitSegment */
         SplitSegment: {
             /** Expected Revision */
@@ -1975,6 +2074,116 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    operations_api_v1_operations_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reconcile_budget_api_v1_budget_reservations__ticket_id__reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetReconciliation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unknown_budgets_api_v1_budget_reservations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reconcile_legacy_usage_api_v1_model_usages__usage_id__reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetReconciliation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_episode_api_v1_episodes__episode_id__delete: {
         parameters: {
             query?: never;
@@ -3922,7 +4131,9 @@ export interface operations {
     };
     edit_api_v1_episodes__episode_id__segments__segment_id__patch: {
         parameters: {
-            query?: never;
+            query?: {
+                response_mode?: "full" | "delta";
+            };
             header?: never;
             path: {
                 episode_id: string;
@@ -3942,7 +4153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CurrentScriptOutput"];
+                    "application/json": components["schemas"]["CurrentScriptOutput"] | components["schemas"]["ScriptDelta"];
                 };
             };
             /** @description Validation Error */

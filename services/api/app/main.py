@@ -3,6 +3,8 @@ import hmac
 import json
 import logging
 import uuid
+import time
+from datetime import timedelta
 from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +15,9 @@ from app.config import settings
 from app.db import session_factory
 from app.errors import AppError
 from app.auth.service import authenticate
-from app.models.tables import Idempotency, User
+from app.models.tables import Idempotency, User, now
+from app.time_utils import as_utc
+from app.workers.maintenance import EXPIRED_REPLAY
 from app.api.core import router
 
 log = logging.getLogger("reel2script")
@@ -54,8 +58,24 @@ def create_app():
 
     @app.middleware("http")
     async def transaction(request: Request, call_next):
+        started = time.monotonic()
         request_id = str(uuid.uuid4())
         request.state.request_id = request_id
+
+        def completed(response):
+            log.info(
+                "http_completed request_id=%s method=%s route=%s status=%s elapsed_ms=%s",
+                request_id,
+                request.method,
+                getattr(request.scope.get("route"), "path", "unmatched"),
+                response.status_code,
+                round((time.monotonic() - started) * 1000),
+            )
+            response.headers["X-Request-ID"] = request_id
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
         try:
             with session_factory()() as db:
                 request.state.db = db
@@ -94,14 +114,19 @@ def create_app():
                     if not 1 <= len(key) <= 150:
                         raise AppError("IDEMPOTENCY_REQUIRED", "写入请求需要 Idempotency-Key", 400)
                     request_hash = hashlib.sha256(
-                        request.method.encode() + request.url.path.encode() + body
+                        request.method.encode()
+                        + request.url.path.encode()
+                        + (b"?" + request.url.query.encode() if request.url.query else b"")
+                        + body
                     ).hexdigest()
                     if request.state.user:
                         cached = await run_in_threadpool(db.get, Idempotency, (request.state.user.id, key))
                         if cached:
                             if cached.request_hash != request_hash:
                                 raise AppError("IDEMPOTENCY_CONFLICT", "同一请求键不能用于不同内容", 409)
-                            return JSONResponse(cached.response, status_code=cached.status_code)
+                            if cached.expires_at and as_utc(cached.expires_at) <= now():
+                                return completed(JSONResponse(EXPIRED_REPLAY, status_code=410))
+                            return completed(JSONResponse(cached.response, status_code=cached.status_code))
                 response = await call_next(request)
                 if response.status_code < 400:
                     if write and request.state.user and request.url.path != "/api/v1/auth/logout":
@@ -113,6 +138,9 @@ def create_app():
                                 request_hash=request_hash,
                                 response=json.loads(content),
                                 status_code=response.status_code,
+                                expires_at=now() + timedelta(days=config.edit_replay_retention_days)
+                                if request.method == "PATCH" and "/segments/" in request.url.path
+                                else None,
                             )
                         )
                         response = Response(
@@ -124,21 +152,25 @@ def create_app():
                     await run_in_threadpool(db.commit)
                 else:
                     await run_in_threadpool(db.rollback)
-                response.headers["X-Request-ID"] = request_id
-                response.headers["X-Content-Type-Options"] = "nosniff"
-                response.headers["Cache-Control"] = "no-store"
-                return response
+                return completed(response)
         except AppError as error:
-            return error_response(error, request_id)
+            return completed(error_response(error, request_id))
         except IntegrityError:
-            return error_response(AppError("EDIT_CONFLICT", "数据已发生变化，请刷新后重试", 409), request_id)
+            return completed(
+                error_response(AppError("EDIT_CONFLICT", "数据已发生变化，请刷新后重试", 409), request_id)
+            )
         except Exception as error:
             # Never log exception messages containing signed URLs or provider content.
             log.error("request_failed request_id=%s type=%s", request_id, type(error).__name__)
-            return error_response(
-                AppError("SERVICE_UNAVAILABLE", "服务暂不可用，请检查服务就绪状态", 503, True), request_id
+            return completed(
+                error_response(
+                    AppError("SERVICE_UNAVAILABLE", "服务暂不可用，请检查服务就绪状态", 503, True), request_id
+                )
             )
 
+    from app.api.operations import router as operations_router
+
+    app.include_router(operations_router)
     app.include_router(router)
     from app.api.characters import router as characters_router
 
